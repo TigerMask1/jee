@@ -3,9 +3,16 @@ Content Generator for JEE Preparation Notes
 Generates comprehensive content for each chapter section
 """
 
+from jee_content_database import (
+    PHYSICS_CONTENT, CHEMISTRY_CONTENT, JEE_PROBLEMS,
+    get_chapter_formulas, get_chapter_concepts, get_chapter_problems
+)
+
 class ContentGenerator:
     def __init__(self):
-        pass
+        self.physics_db = PHYSICS_CONTENT
+        self.chemistry_db = CHEMISTRY_CONTENT
+        self.problems_db = JEE_PROBLEMS
     
     def generate_concept_list(self, chapter):
         """Generate exhaustive concept list with detailed explanations"""
@@ -137,29 +144,49 @@ class ContentGenerator:
     
     def _generate_key_points(self, chapter):
         """Generate key points for revision"""
-        return [
-            f"Master the fundamental definitions in {chapter['name']}",
-            "Practice derivations systematically",
-            "Memorize all formula variations",
-            "Understand the physical/chemical significance",
-            "Connect concepts across different chapters"
-        ]
+        # Get key concepts from database if available
+        chapter_id = chapter.get("id", "")
+        concepts = get_chapter_concepts(chapter_id)
+        
+        if concepts:
+            return concepts[:10]  # Return top 10 concepts
+        else:
+            return [
+                f"Master the fundamental definitions in {chapter['name']}",
+                "Practice derivations systematically",
+                "Memorize all formula variations",
+                "Understand the physical/chemical significance",
+                "Connect concepts across different chapters"
+            ]
     
     def _generate_derivations(self, chapter):
         """Generate important derivations"""
-        return [
-            "Fundamental equation derivation from first principles",
-            "Alternative derivation using conservation laws",
-            "Simplified derivation for special cases",
-            "Graphical interpretation and geometric proofs"
-        ]
+        # Get derivations from database if available
+        chapter_id = chapter.get("id", "")
+        if chapter_id in self.physics_db and "important_derivations" in self.physics_db[chapter_id]:
+            return self.physics_db[chapter_id]["important_derivations"]
+        elif chapter_id in self.chemistry_db and "important_derivations" in self.chemistry_db[chapter_id]:
+            return self.chemistry_db[chapter_id]["important_derivations"]
+        elif chapter_id in self.chemistry_db and "important_calculations" in self.chemistry_db[chapter_id]:
+            return self.chemistry_db[chapter_id]["important_calculations"]
+        else:
+            return [
+                "Fundamental equation derivation from first principles",
+                "Alternative derivation using conservation laws",
+                "Simplified derivation for special cases",
+                "Graphical interpretation and geometric proofs"
+            ]
     
     def _generate_formulas(self, chapter):
         """Generate formula list"""
-        # This will be expanded based on actual chapter content
-        formulas = []
-        for topic in chapter["topics"]:
-            formulas.append(f"Key formula related to {topic}")
+        # Get formulas from database if available
+        chapter_id = chapter.get("id", "")
+        formulas = get_chapter_formulas(chapter_id)
+        
+        # If no specific formulas in database, generate topic-based formulas
+        if not formulas:
+            formulas = [f"Key formula related to {topic}" for topic in chapter["topics"][:5]]
+        
         return formulas
     
     def _generate_tricks(self, chapter):
@@ -186,15 +213,34 @@ class ContentGenerator:
         """Get different problem types for the chapter"""
         problems = []
         
-        # Generate problems based on chapter topics
-        for i, topic in enumerate(chapter["topics"][:10], 1):  # Generate 10 problems per chapter
+        # Get problems from database if available
+        chapter_id = chapter.get("id", "")
+        db_problems = get_chapter_problems(chapter_id)
+        
+        if db_problems:
+            # Use database problems
+            for i, prob in enumerate(db_problems, 1):
+                problem = {
+                    "type": f"JEE Problem Type {i}",
+                    "concept": chapter["name"],
+                    "question": prob["question"],
+                    "options": prob["options"],
+                    "answer": prob["answer"],
+                    "explanation": prob["explanation"],
+                    "difficulty": "JEE Level"
+                }
+                problems.append(problem)
+        
+        # Add more generic problems to reach 10 total
+        for i in range(len(problems), min(10, len(chapter["topics"]))):
+            topic = chapter["topics"][i]
             problem = {
-                "type": f"Problem Type {i}: {topic}",
+                "type": f"Problem Type {i+1}: {topic}",
                 "concept": topic,
-                "question": self._generate_question(topic, chapter["name"], i),
-                "options": self._generate_options(topic, i),
-                "answer": "B",  # Placeholder
-                "explanation": f"This problem tests understanding of {topic}. Solve by applying the fundamental principles.",
+                "question": self._generate_question(topic, chapter["name"], i+1),
+                "options": self._generate_options(topic, i+1),
+                "answer": "B",
+                "explanation": f"This problem tests understanding of {topic}. Apply the fundamental principles and formulas.",
                 "difficulty": "Medium"
             }
             problems.append(problem)
@@ -223,15 +269,46 @@ class ContentGenerator:
     
     def _generate_formula_list(self, chapter):
         """Generate comprehensive formula list"""
-        return [f"Formula {i+1} for {topic}" for i, topic in enumerate(chapter["topics"])]
+        # Use the same database formulas as one-shot notes
+        chapter_id = chapter.get("id", "")
+        formulas = get_chapter_formulas(chapter_id)
+        
+        # If no database formulas, generate topic-based formulas
+        if not formulas:
+            formulas = [f"Key formula for {topic}" for topic in chapter["topics"][:8]]
+        
+        return formulas
     
     def _generate_dimensional_formulas(self, chapter):
         """Generate dimensional formulas"""
-        return ["[M L T⁻²]", "[M L² T⁻²]", "[M L T⁻¹]", "[M L² T⁻³]"]
+        # Physics chapters have dimensional formulas
+        if chapter.get("id", "").startswith("physics"):
+            return [
+                "Force: [M L T⁻²]",
+                "Energy: [M L² T⁻²]",
+                "Power: [M L² T⁻³]",
+                "Momentum: [M L T⁻¹]",
+                "Pressure: [M L⁻¹ T⁻²]"
+            ]
+        return []
     
     def _generate_constants(self, chapter):
         """Generate physical/chemical constants"""
-        return ["G = 6.67 × 10⁻¹¹ N m² kg⁻²", "k = 9 × 10⁹ N m² C⁻²", "R = 8.314 J mol⁻¹ K⁻¹"]
+        chapter_id = chapter.get("id", "")
+        
+        # Physics constants
+        if "gravitation" in chapter["name"].lower():
+            return ["G = 6.67 × 10⁻¹¹ N m² kg⁻²"]
+        elif "electrostatics" in chapter["name"].lower() or "current" in chapter["name"].lower():
+            return ["k = 9 × 10⁹ N m² C⁻²", "ε₀ = 8.85 × 10⁻¹² C² N⁻¹ m⁻²"]
+        elif chapter_id.startswith("physics"):
+            return ["Speed of light c = 3 × 10⁸ m/s", "Planck's constant h = 6.626 × 10⁻³⁴ J s"]
+        
+        # Chemistry constants
+        elif chapter_id.startswith("chemistry"):
+            return ["R = 8.314 J mol⁻¹ K⁻¹", "Nₐ = 6.022 × 10²³ mol⁻¹", "F = 96500 C mol⁻¹"]
+        
+        return []
     
     def _generate_units(self, chapter):
         """Generate units"""
