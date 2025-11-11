@@ -5,3 +5,27 @@ integrations = ["web_scraper:1.0.0", "python_openai:1.0.0"]
 
 [nix]
 channel = "stable-25_05"
+packages = ["freetype", "glibcLocales"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Generate PDFs"
+
+[[workflows.workflow]]
+name = "Generate PDFs"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python generate_pdfs.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
